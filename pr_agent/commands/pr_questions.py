@@ -18,6 +18,7 @@ from pr_agent.algo.pr_processing import (
     retry_with_fallback_models,
     run_diff_preparation,
 )
+from pr_agent.algo.qa_repo_grounding import build_qa_repo_grounding
 from pr_agent.algo.repo_context import build_repo_context
 from pr_agent.algo.review_json_output import review_json_output_path, write_review_json_output
 from pr_agent.algo.run_details import get_run_details, init_run_details, record_command_failure
@@ -122,6 +123,7 @@ class PRQuestions:
             "skills_context": skills_context,
             "artifact_context": get_artifact_context("pr_questions"),
             "repo_context": "",
+            "referenced_files_context": "",
             "related_tickets": [],
             "related_tickets_omitted": 0,
         }
@@ -397,6 +399,34 @@ class PRQuestions:
                 get_logger().warning("Repository instructions do not fit; keeping the existing question context")
             else:
                 variables["repo_context"] = self._repo_context
+
+        if _as_bool_setting(get_settings().pr_questions.get("enable_repo_file_grounding", False)):
+            max_ref_files = int(get_settings().pr_questions.get("repo_grounding_max_files", 5) or 5)
+            max_ref_lines = int(get_settings().pr_questions.get("repo_grounding_max_lines", 400) or 400)
+            ref_context = await run_diff_preparation(
+                build_qa_repo_grounding,
+                self.git_provider,
+                self.question_str,
+                self.git_provider.get_diff_files() or [],
+                max_ref_files,
+                max_ref_lines,
+            )
+            if ref_context:
+                try:
+                    budget.fit_prompt_variable(
+                        variables,
+                        "referenced_files_context",
+                        ref_context,
+                        ai_handler=self.ai_handler,
+                        default_output_tokens=OUTPUT_BUFFER_TOKENS_HARD_THRESHOLD,
+                        preserve_minimum=True,
+                        image_path=image_path,
+                        require_full_text=False,
+                    )
+                except FallbackEligibleError:
+                    get_logger().debug("Referenced files context did not fit; continuing without it")
+                else:
+                    variables["referenced_files_context"] = ref_context
 
         if _as_bool_setting(get_settings().pr_questions.get("use_ticket_context", False)):
             if not self._ticket_context_loaded:

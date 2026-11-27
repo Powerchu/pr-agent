@@ -65,6 +65,14 @@ class FileDescription(BaseModel):
     label: str = Field(description="a single semantic label that represents a type of code changes that occurred in the File. Possible values (partial list): 'bug fix', 'tests', 'enhancement', 'documentation', 'error handling', 'configuration changes', 'dependencies', 'formatting', 'miscellaneous', ...")
 {%- endif %}
 
+{%- if enable_logical_change_groups %}
+
+class LogicalChangeGroup(BaseModel):
+    group_title: str = Field(description="Concise title describing a logical unit of change by intent (3-7 words)")
+    intent: str = Field(description="One-sentence explanation of why these files changed together and what a reviewer should verify")
+    files: List[str] = Field(description="Repo-relative file paths belonging to this logical change group")
+{%- endif %}
+
 class PRDescription(BaseModel):
     type: List[PRType] = Field(description="one or more types that describe the PR content. Return the label member value (e.g. 'Bug fix', not 'bug_fix')")
 {%- if enable_pr_description %}
@@ -74,6 +82,9 @@ class PRDescription(BaseModel):
 {%- if enable_pr_diagram %}
     changes_diagram: str = Field(description='a horizontal diagram that represents the main PR changes, in the format of a valid mermaid LR flowchart. The diagram should be concise and easy to read. Leave empty if no diagram is relevant. To create robust Mermaid diagrams, follow this two-step process: (1) Declare the nodes: nodeID["node description"]. (2) Then define the links: nodeID1 -- "link text" --> nodeID2. Node description must always be surrounded with double quotation marks')
 '{%- endif %}
+{%- if enable_logical_change_groups %}
+    logical_groups: List[LogicalChangeGroup] = Field(min_items=1, max_items=6, description="Group the PR changes by logical intent in the recommended human review order (e.g., core logic first, then wiring/config, then tests) rather than alphabetical file order")
+{%- endif %}
 {%- if enable_semantic_files_types %}
     pr_files: List[FileDescription] = Field(max_items=20, description="a list of all the files that were changed in the PR, and summary of their changes. Each file must be analyzed regardless of change size.")
 {%- endif %}
@@ -99,6 +110,15 @@ changes_diagram: |
   flowchart LR
     ...
   ```
+{%- endif %}
+{%- if enable_logical_change_groups %}
+logical_groups:
+- group_title: |
+    ...
+  intent: |
+    ...
+  files:
+  - path/to/file.py
 {%- endif %}
 {%- if enable_semantic_files_types %}
 pr_files:
@@ -207,6 +227,15 @@ changes_diagram: |
   flowchart LR
     ...
   ```
+{%- endif %}
+{%- if enable_logical_change_groups %}
+logical_groups:
+- group_title: |
+    ...
+  intent: |
+    ...
+  files:
+  - path/to/file.py
 {%- endif %}
 {%- if enable_semantic_files_types %}
 pr_files:

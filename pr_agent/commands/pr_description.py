@@ -16,6 +16,7 @@ from pr_agent.algo.code_fence import strip_wrapping_code_fence
 from pr_agent.algo.comment_identity import PRDescriptionHeader
 from pr_agent.algo.language_handler import filter_bad_extensions
 from pr_agent.algo.markdown_span import _markdown_code_span
+from pr_agent.algo.move_copy_detection import detect_moves_and_copies, render_move_copy_markdown
 from pr_agent.algo.output_models import PRDescriptionAssembled
 from pr_agent.algo.output_sinks import _push_outputs_consumes_payload
 from pr_agent.algo.pr_processing import (
@@ -171,6 +172,7 @@ class PRDescription:
             "duplicate_prompt_examples": get_settings().config.get("duplicate_prompt_examples", False),
             "enable_pr_diagram": enable_pr_diagram,
             "enable_pr_description": get_settings().pr_description.get("enable_pr_description", True),
+            "enable_logical_change_groups": get_settings().pr_description.get("enable_logical_change_groups", False),
         }
 
         self.user_description = self.git_provider.get_user_description()
@@ -179,6 +181,7 @@ class PRDescription:
         self.patches_diff = None
         self.prediction = None
         self.file_label_dict = None
+        self._move_copy_matches = []
 
     @staticmethod
     def _write_json_output(data: dict) -> None:
@@ -238,6 +241,10 @@ class PRDescription:
 
             # PyGithub fetches diff files synchronously; keep large fetches off the webhook event loop.
             diff_files = await asyncio.to_thread(self.git_provider.get_diff_files)
+            if get_settings().config.get("enable_move_copy_detection", False) and diff_files:
+                self._move_copy_matches = detect_moves_and_copies(diff_files)
+            else:
+                self._move_copy_matches = []
             has_unreadable_files = any(getattr(f, "content_fetch_failed", False) for f in (diff_files or ()))
             self.vars["include_file_summary_changes"] = (
                 len(diff_files) <= self.COLLAPSIBLE_FILE_LIST_THRESHOLD
@@ -294,6 +301,9 @@ class PRDescription:
             else:
                 pr_title, pr_body, changes_walkthrough = self._prepare_pr_answer()
                 pr_body += "\n\n" + changes_walkthrough + "___\n\n"
+            move_copy_md = render_move_copy_markdown(getattr(self, "_move_copy_matches", []))
+            if move_copy_md:
+                pr_body += move_copy_md + "\n___\n\n"
             pr_body += self._get_description_coverage_footer()
             get_logger().debug("PR output", artifact={"title": pr_title, "body": pr_body})
 
@@ -1101,6 +1111,8 @@ class PRDescription:
                     description_settings.pr_diagram_direction,
                     description_settings.pr_diagram_direction_threshold,
                 )
+        if 'logical_groups' in self.data:
+            self.data['logical_groups'] = self.data.pop('logical_groups')
         if 'pr_files' in self.data:
             self.data['pr_files'] = self.data.pop('pr_files')
 
@@ -1255,6 +1267,23 @@ class PRDescription:
             if key == 'changes_diagram':
                 pr_body += f"### {PRDescriptionHeader.DIAGRAM_WALKTHROUGH.value}\n\n"
                 pr_body += f"{value}\n\n"
+                continue
+            if key == 'logical_groups':
+                if isinstance(value, list) and value:
+                    pr_body += "### 🧭 **Logical Change Groups**\n\n"
+                    for g_idx, grp in enumerate(value, start=1):
+                        if not isinstance(grp, dict):
+                            continue
+                        g_title = str(grp.get("group_title") or f"Group {g_idx}").strip()
+                        g_intent = str(grp.get("intent") or "").strip()
+                        g_files = [f"`{str(f).strip()}`" for f in (grp.get("files") or []) if str(f).strip()]
+                        pr_body += f"{g_idx}. **{g_title}**"
+                        if g_intent:
+                            pr_body += f" — {g_intent}"
+                        if g_files:
+                            pr_body += f"\n   - Files: {', '.join(g_files)}"
+                        pr_body += "\n"
+                    pr_body += "\n\n___\n\n"
                 continue
             if key == 'pr_files':
                 value = self.file_label_dict

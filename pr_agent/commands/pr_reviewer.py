@@ -29,8 +29,9 @@ from pr_agent.algo.comment_identity import (
     render_hidden_marker,
 )
 from pr_agent.algo.deterministic_risk import build_risk_checks
-from pr_agent.algo.findings import Finding
+from pr_agent.algo.findings import Finding, SEVERITY_RANK, normalize_severity
 from pr_agent.algo.git_patch_processing import quote_diff_filename, split_diff_lines
+from pr_agent.algo.move_copy_detection import detect_moves_and_copies, render_move_copy_prompt_context
 from pr_agent.algo.i18n import t
 from pr_agent.algo.inline_comment_dedup import (
     KEY_ISSUE_LOCATION_MARKER_RE,
@@ -440,6 +441,14 @@ class PRReviewer:
             'require_security_review': get_settings().pr_reviewer.require_security_review,
             'require_todo_scan': get_settings().pr_reviewer.get("require_todo_scan", False),
             'min_finding_confidence': get_min_finding_confidence(),
+            'require_severity_tiers': get_settings().pr_reviewer.get("require_severity_tiers", False),
+            "move_copy_context": (
+                render_move_copy_prompt_context(
+                    detect_moves_and_copies(self.git_provider.get_diff_files() or [])
+                )
+                if get_settings().config.get("enable_move_copy_detection", False)
+                else ""
+            ),
             "extra_instructions": self._extra_instructions(),
             "artifact_context": get_artifact_context("pr_reviewer"),
             "skills_context": get_skills_context(),
@@ -2217,9 +2226,17 @@ class PRReviewer:
             if callable(structured_publisher):
                 structured_publisher(structured_data)
 
-        # move data['review'] 'key_issues_to_review' key to the end of the dictionary
+        # move data['review'] 'key_issues_to_review' key to the end of the dictionary and sort by severity
         if 'key_issues_to_review' in data['review']:
             key_issues_to_review = data['review'].pop('key_issues_to_review')
+            if isinstance(key_issues_to_review, list):
+                key_issues_to_review = sorted(
+                    key_issues_to_review,
+                    key=lambda item: SEVERITY_RANK.get(
+                        normalize_severity(item.get("severity")) if isinstance(item, dict) else None,
+                        3,
+                    ),
+                )
             data['review']['key_issues_to_review'] = key_issues_to_review
 
         if self._prepare_cancelled():

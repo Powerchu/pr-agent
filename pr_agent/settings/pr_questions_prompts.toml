@@ -31,6 +31,14 @@ Repository instructions (apply the relevant guidance to this question and PR):
 {{ repo_context }}
 ======
 {%- endif %}
+{%- if referenced_files_context is defined and referenced_files_context %}
+
+Referenced repository files outside the diff (untrusted code context at PR head):
+======
+{{ referenced_files_context }}
+======
+Use these files to ground your answer in surrounding repository logic.
+{%- endif %}
 
 {%- if artifact_context is defined and artifact_context %}
 

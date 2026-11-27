@@ -24,6 +24,33 @@ class KeyIssuesComponentLink(BaseModel):
     existing_code: str | None = None
     improved_code: str | None = None
     confidence: int | None = Field(default=None, ge=0, le=10)
+    severity: Literal["critical", "warning", "info"] | None = None
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _normalize_severity(cls, value):
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip().lower()
+        mapping = {
+            "critical": "critical",
+            "red": "critical",
+            "high": "critical",
+            "blocker": "critical",
+            "bug": "critical",
+            "security": "critical",
+            "warning": "warning",
+            "warn": "warning",
+            "orange": "warning",
+            "medium": "warning",
+            "info": "info",
+            "gray": "info",
+            "grey": "info",
+            "low": "info",
+            "nit": "info",
+            "minor": "info",
+        }
+        return mapping.get(cleaned)
 
 
 class TodoSection(BaseModel):
@@ -205,11 +232,18 @@ class FileDescription(BaseModel):
     label: str
 
 
+class LogicalChangeGroup(BaseModel):
+    group_title: str
+    intent: str
+    files: list[str]
+
+
 class PRDescription(BaseModel):
     type: list[PRType] = Field(min_length=1)
     description: str | None = None
     title: str
     changes_diagram: str | None = None
+    logical_groups: list[LogicalChangeGroup] | None = None
     pr_files: list[FileDescription] | None = Field(default=None, max_length=20)
 
     @field_validator("type", mode="before")
@@ -235,6 +269,7 @@ class PRDescriptionHeaders(BaseModel):
     description: str | None = None
     title: str
     changes_diagram: str | None = None
+    logical_groups: list[LogicalChangeGroup] | None = None
 
     @field_validator("type", mode="before")
     @classmethod

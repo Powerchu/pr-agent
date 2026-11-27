@@ -6,8 +6,9 @@
 max_webhook_request_body_bytes = 5242880 # maximum request body accepted by webhook servers (5 MiB)
 bot_display_name="PR-Agent" # product name shown in user-visible PR comments; host-only, repo settings and comment args cannot set it
 # models
-model="gpt-6.1-sol"
-fallback_models=["gpt-6-luna"]
+model="gemini/gemini-4-hydrogen"
+fallback_models=[]
+enable_move_copy_detection=true
 #model_reasoning="gpt-6.1-sol" # unused: it served /improve's self-reflection, and /improve now runs /review
 # Leave model_weak unset with the shipped fallbacks: Luna would retry Luna, not a distinct model.
 #model_weak="gpt-6-luna" # optional, a weaker model to use for some easier tasks
@@ -176,6 +177,7 @@ description_issue_regex = ""
 [pr_reviewer] # /review #
 # enable/disable features
 require_score_review=false
+require_severity_tiers=true
 require_tests_review=true
 require_estimate_effort_to_review=true
 require_can_be_split_review=false
@@ -239,6 +241,7 @@ generate_ai_title=false
 extra_instructions = ""
 enable_pr_type=true
 enable_pr_description=true # adds a section with an AI-generated summary of the PR changes
+enable_logical_change_groups=true # group PR changes by logical intent in recommended review order
 final_update_message = true
 enable_help_text=false
 enable_help_comment=false
@@ -266,6 +269,9 @@ async_ai_calls=true
 [pr_questions] # /ask #
 enable_help_text=false
 use_conversation_history=true
+enable_repo_file_grounding=true
+repo_grounding_max_files=5
+repo_grounding_max_lines=400
 use_ticket_context=false # Include linked ticket context in top-level /ask when true; default false. See commands/ask.md#linked-ticket-context.
 # Set the plain-text heading for top-level /ask answers; provider-specific presentation is added automatically.
 ask_heading = "Ask"

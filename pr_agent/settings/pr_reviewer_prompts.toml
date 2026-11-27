@@ -58,6 +58,15 @@ Repository context:
 {{ repo_context }}
 ======
 {% endif %}
+{%- if move_copy_context %}
+
+
+Moved / copied code analysis:
+======
+{{ move_copy_context }}
+======
+Do not flag unchanged moved code as new issues; focus carefully on edits inside modified moves.
+{% endif %}
 
 
 The output must be a YAML object equivalent to type $PRReview, according to the following Pydantic definitions:
@@ -78,6 +87,9 @@ class KeyIssuesComponentLink(BaseModel):
     improved_code: Optional[str] = Field(default=None, description="Optional. Include only together with existing_code. The complete replacement for those lines, with the same indentation, that fixes the issue.")
 {%- if min_finding_confidence %}
     confidence: int = Field(description="An integer from 0 to 10: how certain you are that this is a real issue introduced by this PR that will matter in practice. 9-10: verified from the visible code, and the trigger scenario is concrete. 7-8: very likely, and depends only on reasonable assumptions about code outside the diff. 5-6: plausible but unverified from the diff.")
+{%- endif %}
+{%- if require_severity_tiers %}
+    severity: Literal["critical", "warning", "info"] = Field(description="Severity tier: 'critical' (bugs, crashes, data loss, security vulnerabilities), 'warning' (edge cases, performance/reliability risks, missing error handling), or 'info' (minor maintainability nits).")
 {%- endif %}
 
 {%- if require_todo_scan %}
@@ -240,6 +252,9 @@ review:
         return cache.get(key, default)  # fall back to the default
 {%- if min_finding_confidence %}
       confidence: 8
+{%- endif %}
+{%- if require_severity_tiers %}
+      severity: critical
 {%- endif %}
     - ...
   security_concerns: |

@@ -11,6 +11,38 @@ from pr_agent.algo.utils import _as_line
 
 _SUGGESTION_FENCE_RE = re.compile(r"```[ \t]*suggestion\b", re.IGNORECASE)
 
+SEVERITY_BADGES = {
+    "critical": "🔴 Critical",
+    "warning": "🟠 Warning",
+    "info": "⚪ Info",
+}
+SEVERITY_RANK = {"critical": 0, "warning": 1, "info": 2}
+
+
+def normalize_severity(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip().lower()
+    mapping = {
+        "critical": "critical",
+        "red": "critical",
+        "high": "critical",
+        "blocker": "critical",
+        "bug": "critical",
+        "security": "critical",
+        "warning": "warning",
+        "warn": "warning",
+        "orange": "warning",
+        "medium": "warning",
+        "info": "info",
+        "gray": "info",
+        "grey": "info",
+        "low": "info",
+        "nit": "info",
+        "minor": "info",
+    }
+    return mapping.get(cleaned)
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -25,9 +57,19 @@ class Finding:
     score: int | float | str | None = None
     confidence: int | None = None
     reply: str | None = None
+    severity: str | None = None
+
+    @property
+    def severity_rank(self) -> int:
+        return SEVERITY_RANK.get(self.severity or "", 3)
 
     @property
     def rendered_body(self) -> str:
+        badge = SEVERITY_BADGES.get(self.severity or "")
+        if badge and self.header:
+            return f"{badge} — **{self.header}**\n\n{self.body}"
+        if badge:
+            return f"{badge}\n\n{self.body}"
         if self.header:
             return f"**{self.header}**\n\n{self.body}"
         return self.body
@@ -53,6 +95,7 @@ class Finding:
             confidence = None
         existing_code = issue.get("existing_code")
         improved_code = issue.get("improved_code")
+        severity = normalize_severity(issue.get("severity"))
         return cls(
             path=path,
             body=body,
@@ -62,6 +105,7 @@ class Finding:
             existing_code=existing_code if isinstance(existing_code, str) else None,
             improved_code=improved_code if isinstance(improved_code, str) else None,
             confidence=confidence,
+            severity=severity,
         )
 
 

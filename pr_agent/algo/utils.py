@@ -497,6 +497,10 @@ def convert_to_markdown_v2(output_data: dict,
                         issue_header = issue.get('issue_header', '').strip()
                         if issue_header.lower() == 'possible bug':
                             issue_header = t('review.possible_issue')  # Make the header less frightening
+                        from pr_agent.algo.findings import SEVERITY_BADGES, normalize_severity
+                        sev_badge = SEVERITY_BADGES.get(normalize_severity(issue.get('severity')) or '')
+                        if sev_badge:
+                            issue_header = f"{sev_badge} — {issue_header}" if issue_header else sev_badge
                         issue_content = issue.get('issue_content', '').strip()
                         confidence = finding_confidence(issue) if get_min_finding_confidence() > 0 else None
                         if confidence is not None:
