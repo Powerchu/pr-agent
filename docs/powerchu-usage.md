@@ -1,6 +1,6 @@
-# Powerchu PR-Agent Usage (Gemini 4 Hydrogen)
+# Powerchu PR-Agent Usage (MiniMax M3.1 Flash + Xiaomi MiMo V2.6 Flash)
 
-Add `.github/workflows/pr-agent.yml` to any repository (e.g. `Powerchu/OpenMausBot`) with `GEMINI_API_KEY` stored in repository or organization Actions secrets:
+Add `.github/workflows/pr-agent.yml` to any repository (e.g. `Powerchu/OpenMausBot`) with `MINIMAX_API_KEY` and `XIAOMI_MIMO_API_KEY` stored in repository or organization Actions secrets (plus optional `MINIMAX_API_BASE` / `XIAOMI_MIMO_API_BASE` repository variables when using regional or Token Plan endpoints):
 
 ```yaml
 name: PR Agent Review
@@ -28,11 +28,15 @@ jobs:
       - uses: Powerchu/pr-agent@main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_API_BASE: ${{ vars.MINIMAX_API_BASE }}
+          XIAOMI_MIMO_API_KEY: ${{ secrets.XIAOMI_MIMO_API_KEY }}
+          XIAOMI_MIMO_API_BASE: ${{ vars.XIAOMI_MIMO_API_BASE }}
 ```
 
 ## Defaults Enabled in This Fork
-- **LLM:** `gemini/gemini-4-hydrogen` (`1M` token context window).
+- **Primary LLM:** `minimax/MiniMax-M3.1-Flash` (`1M` token context window).
+- **Fallback LLM:** `xiaomi_mimo/mimo-v2.6-flash` (`1M` token context window).
 - **Logical Change Grouping (`/describe`):** Intent-ordered groups explaining the review flow.
 - **Copy & Move Detection (`/describe` & `/review`):** Deterministic detection of verbatim moves, edited moves, and duplicated blocks so reviewers focus on real logic edits.
 - **Severity-Tiered Findings (`/review`):** `🔴 Critical`, `🟠 Warning`, and `⚪ Info` badges + committable `suggestion` blocks.

@@ -381,6 +381,7 @@ MAX_TOKENS = {
     "watsonx/ibm/granite-34b-code-instruct": 8191,
     "deepinfra/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B": 128000,
     "deepinfra/deepseek-ai/DeepSeek-R1-Distill-Llama-70B": 128000,
+    'minimax/MiniMax-M3.1-Flash': 1000000,  # kept pinned: absent from LiteLLM's bundled backup cost map
     'xiaomi_mimo/mimo-v2.5': 1048576,
     # 1M, matching the LiteLLM registry for mimo-v2.5, xiaomi_mimo/ is the native LiteLLM Xiaomi provider,
     # but may be limited by config.max_model_tokens

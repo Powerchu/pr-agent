@@ -212,6 +212,7 @@ PROVIDER_SETTING_PATHS = {
     "gemini": {"api_key": "GOOGLE_AI_STUDIO.GEMINI_API_KEY"},
     "groq": {"api_key": "GROQ.KEY"},
     "huggingface": {"api_key": "HUGGINGFACE.KEY", "api_base": "HUGGINGFACE.API_BASE"},
+    "minimax": {"api_key": "MINIMAX.KEY", "api_base": "MINIMAX.API_BASE"},
     "mistral": {"api_key": "MISTRAL.KEY"},
     "moonshot": {"api_key": "MOONSHOT.KEY", "api_base": "MOONSHOT.API_BASE"},
     "ollama": {"api_key": "OLLAMA.API_KEY", "api_base": "OLLAMA.API_BASE"},
@@ -221,7 +222,7 @@ PROVIDER_SETTING_PATHS = {
     "sambanova": {"api_key": "SAMBANOVA.KEY"},
     "text-completion-codestral": {"api_key": "CODESTRAL.KEY"},
     "xai": {"api_key": "XAI.KEY"},
-    "xiaomi_mimo": {"api_key": "XIAOMI_MIMO.KEY"},
+    "xiaomi_mimo": {"api_key": "XIAOMI_MIMO.KEY", "api_base": "XIAOMI_MIMO.API_BASE"},
     "zai": {"api_key": "ZAI.KEY"},
 }
 

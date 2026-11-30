@@ -6,8 +6,8 @@
 max_webhook_request_body_bytes = 5242880 # maximum request body accepted by webhook servers (5 MiB)
 bot_display_name="PR-Agent" # product name shown in user-visible PR comments; host-only, repo settings and comment args cannot set it
 # models
-model="gemini/gemini-4-hydrogen"
-fallback_models=[]
+model="minimax/MiniMax-M3.1-Flash"
+fallback_models=["xiaomi_mimo/mimo-v2.6-flash"]
 enable_move_copy_detection=true
 #model_reasoning="gpt-6.1-sol" # unused: it served /improve's self-reflection, and /improve now runs /review
 # Leave model_weak unset with the shipped fallbacks: Luna would retry Luna, not a distinct model.

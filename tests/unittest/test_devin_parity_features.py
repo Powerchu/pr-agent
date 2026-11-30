@@ -1,3 +1,6 @@
+import pytest
+
+from pr_agent.algo.ai_handlers import litellm_ai_handler as litellm_handler
 from pr_agent.algo.findings import Finding
 from pr_agent.algo.output_models import (
     KeyIssuesComponentLink,
@@ -5,17 +8,84 @@ from pr_agent.algo.output_models import (
     PRDescription,
     PRType,
 )
+from pr_agent.algo.token_budget import get_max_tokens
 from pr_agent.config_loader import get_settings
 
 
-def test_default_configuration_uses_gemini_4_hydrogen_and_devin_parity_flags():
+def test_default_configuration_uses_minimax_primary_and_xiaomi_fallback():
     settings = get_settings()
-    assert settings.config.model == "gemini/gemini-4-hydrogen"
-    assert settings.config.fallback_models == []
+    assert settings.config.model == "minimax/MiniMax-M3.1-Flash"
+    assert settings.config.fallback_models == ["xiaomi_mimo/mimo-v2.6-flash"]
     assert settings.config.enable_move_copy_detection is True
     assert settings.pr_reviewer.require_severity_tiers is True
     assert settings.pr_description.enable_logical_change_groups is True
     assert settings.pr_questions.enable_repo_file_grounding is True
+
+
+def test_minimax_m3_1_flash_and_xiaomi_v2_6_flash_max_tokens(monkeypatch):
+    fake_settings = type(
+        "",
+        (),
+        {
+            "config": type(
+                "",
+                (),
+                {"custom_model_max_tokens": 0, "max_model_tokens": 0},
+            )()
+        },
+    )()
+    monkeypatch.setattr("pr_agent.algo.token_budget.get_settings", lambda: fake_settings)
+    assert get_max_tokens("minimax/MiniMax-M3.1-Flash") == 1000000
+    assert get_max_tokens("xiaomi_mimo/mimo-v2.6-flash") == 1048576
+
+
+@pytest.mark.asyncio
+async def test_minimax_and_xiaomi_env_keys_and_optional_api_base(monkeypatch):
+    from unittest.mock import MagicMock
+
+    captured = []
+
+    def make_response():
+        payload = {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+        resp = MagicMock()
+        resp.__getitem__ = lambda _self, key: payload[key]
+        resp.dict.return_value = payload
+        return resp
+
+    async def fake_acompletion(**kwargs):
+        captured.append(kwargs)
+        return make_response()
+
+    monkeypatch.setattr(litellm_handler, "acompletion", fake_acompletion)
+    monkeypatch.setattr(
+        litellm_handler,
+        "get_settings",
+        lambda: get_settings(),
+    )
+
+    monkeypatch.setenv("MINIMAX_API_KEY", "mm-test-key")
+    monkeypatch.setenv("XIAOMI_MIMO_API_KEY", "xm-test-key")
+    monkeypatch.setenv("MINIMAX_API_BASE", "")
+    monkeypatch.setenv("XIAOMI_MIMO_API_BASE", "")
+
+    handler = litellm_handler.LiteLLMAIHandler()
+    await handler.chat_completion(model="minimax/MiniMax-M3.1-Flash", system="sys", user="hi")
+    await handler.chat_completion(model="xiaomi_mimo/mimo-v2.6-flash", system="sys", user="hi")
+
+    assert captured[0]["api_key"] == "mm-test-key"
+    assert "api_base" not in captured[0]
+    assert captured[1]["api_key"] == "xm-test-key"
+    assert "api_base" not in captured[1]
+
+    monkeypatch.setenv("MINIMAX_API_BASE", "https://api.minimaxi.com/v1")
+    monkeypatch.setenv("XIAOMI_MIMO_API_BASE", "https://token-plan-sgp.xiaomimimo.com/v1")
+
+    handler_custom = litellm_handler.LiteLLMAIHandler()
+    await handler_custom.chat_completion(model="minimax/MiniMax-M3.1-Flash", system="sys", user="hi")
+    await handler_custom.chat_completion(model="xiaomi_mimo/mimo-v2.6-flash", system="sys", user="hi")
+
+    assert captured[2]["api_base"] == "https://api.minimaxi.com/v1"
+    assert captured[3]["api_base"] == "https://token-plan-sgp.xiaomimimo.com/v1"
 
 
 def test_key_issue_severity_normalization_and_finding_badge():

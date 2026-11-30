@@ -170,6 +170,7 @@ PROVIDER_API_BASE_ENV_VARS = {
     "volcengine": ("VOLCENGINE_API_BASE",),
     "wandb": ("WANDB_API_BASE",),
     "xai": ("XAI_API_BASE",),
+    "xiaomi_mimo": ("XIAOMI_MIMO_API_BASE",),
     "xinference": ("XINFERENCE_API_BASE",),
     "zai": ("ZAI_API_BASE",),
 }
