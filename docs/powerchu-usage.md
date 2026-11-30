@@ -36,7 +36,7 @@ jobs:
 
 ## Defaults Enabled in This Fork
 - **Primary LLM:** `minimax/MiniMax-M3.1-Flash` (`1M` token context window).
-- **Fallback LLM:** `xiaomi_mimo/mimo-v2.6-flash` (`1M` token context window).
+- **Fallback LLM:** `xiaomi_mimo/mimo-v2.6-flash` (`1M` token context window, default endpoint `https://token-plan-sgp.xiaomimimo.com/v1`; override via `XIAOMI_MIMO_API_BASE`).
 - **Logical Change Grouping (`/describe`):** Intent-ordered groups explaining the review flow.
 - **Copy & Move Detection (`/describe` & `/review`):** Deterministic detection of verbatim moves, edited moves, and duplicated blocks so reviewers focus on real logic edits.
 - **Severity-Tiered Findings (`/review`):** `🔴 Critical`, `🟠 Warning`, and `⚪ Info` badges + committable `suggestion` blocks.

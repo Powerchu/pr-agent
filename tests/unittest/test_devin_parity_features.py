@@ -75,17 +75,17 @@ async def test_minimax_and_xiaomi_env_keys_and_optional_api_base(monkeypatch):
     assert captured[0]["api_key"] == "mm-test-key"
     assert "api_base" not in captured[0]
     assert captured[1]["api_key"] == "xm-test-key"
-    assert "api_base" not in captured[1]
+    assert captured[1]["api_base"] == "https://token-plan-sgp.xiaomimimo.com/v1"
 
     monkeypatch.setenv("MINIMAX_API_BASE", "https://api.minimaxi.com/v1")
-    monkeypatch.setenv("XIAOMI_MIMO_API_BASE", "https://token-plan-sgp.xiaomimimo.com/v1")
+    monkeypatch.setenv("XIAOMI_MIMO_API_BASE", "https://api.xiaomimimo.com/v1")
 
     handler_custom = litellm_handler.LiteLLMAIHandler()
     await handler_custom.chat_completion(model="minimax/MiniMax-M3.1-Flash", system="sys", user="hi")
     await handler_custom.chat_completion(model="xiaomi_mimo/mimo-v2.6-flash", system="sys", user="hi")
 
     assert captured[2]["api_base"] == "https://api.minimaxi.com/v1"
-    assert captured[3]["api_base"] == "https://token-plan-sgp.xiaomimimo.com/v1"
+    assert captured[3]["api_base"] == "https://api.xiaomimimo.com/v1"
 
 
 def test_key_issue_severity_normalization_and_finding_badge():

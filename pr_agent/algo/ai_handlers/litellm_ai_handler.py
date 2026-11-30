@@ -925,6 +925,16 @@ class LiteLLMAIHandler(BaseAiHandler):
                 or "https://openrouter.ai/api/v1"
             )
             provider_params.setdefault("openrouter", {}).setdefault("api_base", openrouter_api_base)
+        if settings.get("XIAOMI_MIMO.KEY", None) or any(
+            os.environ.get(environment_variable)
+            for environment_variable in PROVIDER_API_KEY_ENV_VARS["xiaomi_mimo"]
+        ):
+            xiaomi_api_base = (
+                settings.get("XIAOMI_MIMO.API_BASE", None)
+                or os.environ.get("XIAOMI_MIMO_API_BASE")
+                or "https://token-plan-sgp.xiaomimimo.com/v1"
+            )
+            provider_params.setdefault("xiaomi_mimo", {}).setdefault("api_base", xiaomi_api_base)
         return provider_params
 
     @staticmethod
