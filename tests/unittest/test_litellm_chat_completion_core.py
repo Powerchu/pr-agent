@@ -1234,3 +1234,26 @@ async def test_get_completion_returns_non_empty_content_for_non_streaming_model(
 
     assert resp == content
     assert finish_reason == "stop"
+
+
+@pytest.mark.asyncio
+async def test_chat_completion_enforces_wall_clock_ai_timeout(monkeypatch):
+    import asyncio
+
+    settings = FakeSettings(config_values={"retry_same_model_on_timeout": False})
+    settings.config.ai_timeout = 0.05
+    monkeypatch.setattr(litellm_handler, "get_settings", lambda: settings)
+
+    async def hanging_acompletion(**_kwargs):
+        await asyncio.sleep(5)
+
+    with patch(
+        "pr_agent.algo.ai_handlers.litellm_ai_handler.acompletion",
+        new_callable=AsyncMock,
+        side_effect=hanging_acompletion,
+    ) as mock_call:
+        handler = litellm_handler.LiteLLMAIHandler()
+        with pytest.raises(openai.APITimeoutError):
+            await handler.chat_completion(model="xiaomi_mimo/mimo-v2.6-flash", system="sys", user="usr")
+
+    assert mock_call.call_count == 1

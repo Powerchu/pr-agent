@@ -2213,6 +2213,24 @@ class LiteLLMAIHandler(BaseAiHandler):
         normalized = model.lower().replace("_", "-").replace(".", "-")
         return re.search(r"claude(?:-|$)", normalized) is not None
 
+    @staticmethod
+    def _is_xiaomi_mimo_model(model: str, request_provider: str | None = None) -> bool:
+        """Recognize Xiaomi MiMo models whose Chat Completions API defaults thinking on.
+
+        LiteLLM marks mimo-v2.6-flash as supports_reasoning=True, so the generic
+        reasoning_effort path would otherwise inject reasoning_effort='medium'. On
+        Xiaomi's Chat Completions API, non-'none' reasoning_effort levels do not
+        scale down and keep deep thinking active; exclude these models from the
+        generic reasoning_effort path unless opted in via
+        additional_reasoning_effort_models.
+        """
+        if (request_provider or "").strip().lower() == "xiaomi_mimo":
+            return True
+        normalized = (model or "").strip().lower()
+        return normalized.startswith("xiaomi_mimo/") or (
+            normalized.startswith("xiaomi/") and "mimo" in normalized
+        )
+
     _GEMINI_LOW_FLOOR_CEILING: dict[str, str] = {
         "gemini-3.7-flash": "high",
         "gemini-3.8-flash": "high",
@@ -3549,11 +3567,16 @@ class LiteLLMAIHandler(BaseAiHandler):
                             if isinstance(entry, dict) and "supports_reasoning" in entry:
                                 terra_reasoning_support = entry["supports_reasoning"] is True
                                 break
+                opted_in_reasoning = any(
+                    candidate == m or candidate.endswith("/" + m)
+                    for candidate in reasoning_aliases for m in self.additional_reasoning_effort_models
+                )
                 if not (is_gpt5_model or is_gpt6_model) and (
                     self._grok_reasoning_levels_for(reasoning_model) is not None
                     or not (non_native_gpt6_model and bridge_model in GPT6_SOL_TIER_MODELS)
                     and (not preserved_gpt6_alias or terra_reasoning_support is True)
                     and not self._is_claude_family_model(reasoning_model)
+                    and not self._is_xiaomi_mimo_model(reasoning_model, request_provider)
                     and (
                         (
                             self._litellm_supports_reasoning(reasoning_model)
@@ -3564,10 +3587,7 @@ class LiteLLMAIHandler(BaseAiHandler):
                         )
                         if terra_reasoning_support is None else terra_reasoning_support
                     )
-                    or any(
-                        candidate == m or candidate.endswith("/" + m)
-                        for candidate in reasoning_aliases for m in self.additional_reasoning_effort_models
-                    )
+                    or opted_in_reasoning
                 ):
                     config_effort = self._default_reasoning_effort
                     reasoning_effort = self._resolve_reasoning_effort(openrouter_model or model, config_effort)
@@ -3747,6 +3767,15 @@ class LiteLLMAIHandler(BaseAiHandler):
                         kwargs,
                         openrouter_reasoning_effort,
                     )
+                elif (
+                    request_provider == "xiaomi_mimo"
+                    and not opted_in_reasoning
+                    and (not kwargs.get("api_base") or "xiaomimimo.com" in str(kwargs.get("api_base")).lower())
+                ):
+                    # Xiaomi MiMo Chat Completions enables deep thinking by default unless disabled.
+                    extra_body = dict(kwargs.get("extra_body") or {})
+                    extra_body.setdefault("thinking", {"type": "disabled"})
+                    kwargs["extra_body"] = extra_body
 
                 if not hide_message_logs:
                     get_logger().debug("Prompts", artifact={"system": system, "user": user})
@@ -3917,10 +3946,36 @@ class LiteLLMAIHandler(BaseAiHandler):
                     else:
                         stream_cleanup.append(response)
 
+    @staticmethod
+    def _coerce_positive_timeout(value) -> float | None:
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            timeout_seconds = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            return None
+        return timeout_seconds
+
     async def _get_completion(self, *, _stream_cleanup=None, **kwargs):
         """
-        Wrapper that automatically handles streaming for required models.
+        Wrapper that automatically handles streaming for required models
+        and enforces a hard wall-clock ceiling matching kwargs["timeout"].
         """
+        timeout_seconds = self._coerce_positive_timeout(kwargs.get("timeout"))
+        coro = self._execute_completion(_stream_cleanup=_stream_cleanup, **kwargs)
+        if timeout_seconds is None:
+            return await coro
+        try:
+            return await asyncio.wait_for(coro, timeout=timeout_seconds)
+        except TimeoutError as exc:
+            raise openai.APITimeoutError(
+                request=httpx.Request("POST", str(kwargs.get("model") or "")),
+            ) from exc
+
+    async def _execute_completion(self, *, _stream_cleanup=None, **kwargs):
+        """Execute a single completion request (streaming or non-streaming)."""
         model = kwargs["model"]
         custom_llm_provider = str(kwargs.get("custom_llm_provider") or "").strip().lower()
         # Double the prefix so LiteLLM strips its provider prefix but preserves

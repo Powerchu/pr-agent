@@ -84,8 +84,13 @@ def _retry_state(error, attempt_number=1):
 
 
 class TestShouldRetrySameModel:
-    def test_default_retries_timeouts(self):
+    def test_shipped_default_hands_timeout_to_fallback(self):
+        # Shipped configuration disables same-model retries on timeout so fallbacks run promptly.
+        assert _should_retry_same_model(_timeout_error()) is False
+
+    def test_unset_retries_timeouts(self):
         # Preserves pre-knob behavior: an unset flag keeps same-model retries on timeout.
+        get_settings().set("config.retry_same_model_on_timeout", None)
         assert _should_retry_same_model(_timeout_error()) is True
 
     @pytest.mark.parametrize("value", [False, 0, "false", "False", "0", "no", "off", "", "invalid"])

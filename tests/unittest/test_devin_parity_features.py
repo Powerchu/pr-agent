@@ -16,6 +16,9 @@ def test_default_configuration_uses_minimax_primary_and_xiaomi_fallback():
     settings = get_settings()
     assert settings.config.model == "minimax/MiniMax-M3.1-Flash"
     assert settings.config.fallback_models == ["xiaomi_mimo/mimo-v2.6-flash"]
+    assert settings.config.max_model_tokens == 64000
+    assert settings.config.ai_timeout == 180
+    assert settings.config.retry_same_model_on_timeout is False
     assert settings.config.enable_move_copy_detection is True
     assert settings.pr_reviewer.require_severity_tiers is True
     assert settings.pr_description.enable_logical_change_groups is True
@@ -86,6 +89,49 @@ async def test_minimax_and_xiaomi_env_keys_and_optional_api_base(monkeypatch):
 
     assert captured[2]["api_base"] == "https://api.minimaxi.com/v1"
     assert captured[3]["api_base"] == "https://api.xiaomimimo.com/v1"
+
+
+@pytest.mark.asyncio
+async def test_xiaomi_mimo_skips_generic_reasoning_effort_and_disables_default_thinking(monkeypatch):
+    from unittest.mock import MagicMock
+
+    captured = []
+
+    def make_response():
+        payload = {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+        resp = MagicMock()
+        resp.__getitem__ = lambda _self, key: payload[key]
+        resp.dict.return_value = payload
+        return resp
+
+    async def fake_acompletion(**kwargs):
+        captured.append(kwargs)
+        return make_response()
+
+    monkeypatch.setattr(litellm_handler, "acompletion", fake_acompletion)
+    monkeypatch.setenv("XIAOMI_MIMO_API_KEY", "xm-test-key")
+    monkeypatch.delenv("XIAOMI_MIMO_API_BASE", raising=False)
+
+    settings = get_settings()
+    original_effort = settings.config.get("reasoning_effort")
+    original_additional = settings.config.get("additional_reasoning_effort_models", [])
+    try:
+        settings.set("config.reasoning_effort", "medium")
+        settings.set("config.additional_reasoning_effort_models", [])
+
+        handler = litellm_handler.LiteLLMAIHandler()
+        await handler.chat_completion(model="xiaomi_mimo/mimo-v2.6-flash", system="sys", user="hi")
+        assert "reasoning_effort" not in captured[0]
+        assert captured[0]["extra_body"]["thinking"] == {"type": "disabled"}
+
+        settings.set("config.additional_reasoning_effort_models", ["xiaomi_mimo/mimo-v2.6-flash"])
+        handler_opted_in = litellm_handler.LiteLLMAIHandler()
+        await handler_opted_in.chat_completion(model="xiaomi_mimo/mimo-v2.6-flash", system="sys", user="hi")
+        assert captured[1]["reasoning_effort"] == "medium"
+        assert "thinking" not in (captured[1].get("extra_body") or {})
+    finally:
+        settings.set("config.reasoning_effort", original_effort)
+        settings.set("config.additional_reasoning_effort_models", original_additional)
 
 
 def test_key_issue_severity_normalization_and_finding_badge():
